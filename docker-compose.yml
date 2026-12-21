@@ -1,0 +1,22 @@
+services:
+  coffee-shop-api:
+    build: .
+    ports:
+      - "8080:8080"
+    environment:
+      # Demo-only owner credential for local testing. Replace the BCrypt hash in any real deployment.
+      COFFEE_SHOP_OWNER_USERNAME: owner
+      # "$$" escapes Compose interpolation so the literal BCrypt hash reaches the container.
+      COFFEE_SHOP_OWNER_PASSWORD_HASH: "$$2y$$10$$ZPo.sqLMZcfajlJdiFyl3uO/YAyACLyqBKyRUDaUv0RDJlF3evc.O"
+      SPRING_DATASOURCE_URL: jdbc:h2:file:/app/data/coffeeshop;LOCK_TIMEOUT=10000
+    volumes:
+      - coffee-shop-data:/app/data
+    healthcheck:
+      test: ["CMD", "bash", "-c", "exec 3<>/dev/tcp/localhost/8080 && printf 'GET /actuator/health HTTP/1.1\\r\\nHost: localhost\\r\\nConnection: close\\r\\n\\r\\n' >&3 && grep -q '\"UP\"' <&3"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 20s
+
+volumes:
+  coffee-shop-data:

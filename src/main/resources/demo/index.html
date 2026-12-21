@@ -1,0 +1,274 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Coffee Shop API — 本地演示控制台</title>
+<style>
+  :root {
+    --bg: #f6f4f1;
+    --card: #ffffff;
+    --ink: #2b2622;
+    --muted: #7a716a;
+    --accent: #8b5e3c;
+    --accent-ink: #ffffff;
+    --line: #e7e1da;
+    --ok: #2f7d4f;
+    --warn: #b4701d;
+    --err: #b23b3b;
+    --code-bg: #221d1a;
+    --code-ink: #f3ede6;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Hiragino Sans GB", sans-serif;
+    background: var(--bg);
+    color: var(--ink);
+  }
+  header {
+    background: linear-gradient(135deg, #3b2a20, #8b5e3c);
+    color: #fff;
+    padding: 28px 24px;
+  }
+  header h1 { margin: 0 0 6px; font-size: 22px; letter-spacing: .5px; }
+  header p { margin: 0; font-size: 13px; opacity: .85; }
+  main {
+    max-width: 1080px;
+    margin: 20px auto;
+    padding: 0 16px;
+    display: grid;
+    grid-template-columns: minmax(0, 1.1fr) minmax(0, .9fr);
+    gap: 16px;
+  }
+  @media (max-width: 860px) { main { grid-template-columns: 1fr; } }
+  .card {
+    background: var(--card);
+    border: 1px solid var(--line);
+    border-radius: 12px;
+    padding: 16px 18px;
+  }
+  .card h2 { font-size: 15px; margin: 0 0 12px; color: var(--accent); }
+  table { width: 100%; border-collapse: collapse; font-size: 13px; }
+  th, td { text-align: left; padding: 7px 6px; border-bottom: 1px solid var(--line); }
+  th { color: var(--muted); font-weight: 600; font-size: 12px; }
+  .offer { margin-top: 10px; font-size: 13px; color: var(--muted); }
+  .badge {
+    display: inline-block; padding: 1px 8px; border-radius: 999px;
+    font-size: 11px; font-weight: 600;
+  }
+  .badge.ok { background: #e2f2e8; color: var(--ok); }
+  .badge.no { background: #f6e7e7; color: var(--err); }
+  .buttons { display: flex; flex-wrap: wrap; gap: 8px; }
+  button {
+    appearance: none; border: 1px solid var(--accent);
+    background: #fff; color: var(--accent); font-size: 13px; font-weight: 600;
+    padding: 8px 14px; border-radius: 8px; cursor: pointer;
+  }
+  button.primary { background: var(--accent); color: var(--accent-ink); }
+  button:disabled { border-color: var(--line); color: #b9b0a8; cursor: not-allowed; background: #faf8f6; }
+  button:hover:not(:disabled) { filter: brightness(.95); }
+  .order {
+    margin: 12px 0 0; font-size: 13px;
+    background: #faf8f6; border: 1px dashed var(--line); border-radius: 8px; padding: 10px 12px;
+  }
+  .order .muted { color: var(--muted); }
+  .order .status { font-weight: 700; color: var(--accent); }
+  .hint { margin-top: 12px; font-size: 12px; color: var(--muted); line-height: 1.6; }
+  .hint code { background: #f1ece6; border-radius: 4px; padding: 1px 5px; }
+  #response-status { font-weight: 700; font-size: 13px; }
+  #response-status.ok { color: var(--ok); }
+  #response-status.warn { color: var(--warn); }
+  #response-status.err { color: var(--err); }
+  pre {
+    margin: 10px 0 0; min-height: 260px; max-height: 60vh; overflow: auto;
+    background: var(--code-bg); color: var(--code-ink);
+    border-radius: 10px; padding: 14px; font-size: 12px; line-height: 1.55;
+    font-family: "SF Mono", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  }
+  .toolbar { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 10px; }
+  a { color: var(--accent); }
+</style>
+</head>
+<body>
+<header>
+  <h1>Coffee Shop API — 本地演示控制台</h1>
+  <p>正式产品接口在 <strong>/api/v1/*</strong>（JSON）。本页面仅用于本地手工查看，不属于题目要求的 API 范围。</p>
+</header>
+<main>
+  <section class="card">
+    <h2>菜单 <span id="menu-meta" style="color:var(--muted);font-size:12px"></span></h2>
+    <table>
+      <thead><tr><th>商品</th><th>单价</th><th>库存</th><th>可售</th></tr></thead>
+      <tbody id="menu-body"><tr><td colspan="4" style="color:var(--muted)">加载中…</td></tr></tbody>
+    </table>
+    <div class="offer" id="offer-line"></div>
+    <div class="toolbar">
+      <button id="btn-refresh-menu">刷新菜单</button>
+    </div>
+  </section>
+
+  <section class="card">
+    <h2>操作</h2>
+    <div class="buttons">
+      <button class="primary" id="btn-create">创建订单（2 杯 Cappuccino + 1 个 Croissant）</button>
+    </div>
+    <div class="buttons" style="margin-top:8px">
+      <button id="btn-approve" disabled>支付：批准</button>
+      <button id="btn-decline" disabled>支付：拒绝</button>
+      <button id="btn-receipt" disabled>查询小票</button>
+      <button id="btn-owner">店主已支付队列</button>
+    </div>
+    <div class="order" id="order-box" hidden>
+      当前订单：<span class="status" id="order-status"></span><br>
+      <span class="muted">编号 <code id="order-number"></code>，总额 <span id="order-total"></span>，ID <code id="order-id"></code></span>
+    </div>
+    <div class="hint">
+      演示店主账号：<code>owner</code> / <code>coffee123</code>（仅本地）。<br>
+      原始接口：<a href="/api/v1/menu" target="_blank">/api/v1/menu</a> ·
+      <a href="/actuator/health" target="_blank">/actuator/health</a> ·
+      <a href="/api/v1/owner/orders" target="_blank">/api/v1/owner/orders（需 Basic 认证）</a>
+    </div>
+  </section>
+
+  <section class="card" style="grid-column: 1 / -1;">
+    <h2>响应 <span id="response-status"></span></h2>
+    <pre id="response">点击上方按钮发起请求，这里会显示 HTTP 状态码和 JSON 响应。</pre>
+  </section>
+</main>
+<script>
+const state = { order: null };
+
+const $ = (id) => document.getElementById(id);
+
+function newKey(prefix) {
+  const uuid = (crypto.randomUUID && crypto.randomUUID()) ||
+    (Date.now() + '-' + Math.random().toString(16).slice(2));
+  return prefix + '-' + uuid;
+}
+
+async function call(method, path, body, extraHeaders) {
+  const headers = Object.assign({}, extraHeaders || {});
+  let payload;
+  if (body !== undefined) {
+    headers['Content-Type'] = 'application/json';
+    payload = JSON.stringify(body);
+  }
+  const response = await fetch(path, { method, headers, body: payload });
+  let json = null;
+  try { json = await response.json(); } catch (ignored) { }
+  return { status: response.status, json };
+}
+
+function showResponse(result) {
+  const el = $('response-status');
+  el.textContent = 'HTTP ' + result.status;
+  el.className = result.status >= 500 ? 'err' : (result.status >= 400 ? 'warn' : 'ok');
+  $('response').textContent = JSON.stringify(result.json, null, 2);
+}
+
+function showError(error) {
+  const el = $('response-status');
+  el.textContent = '请求失败';
+  el.className = 'err';
+  $('response').textContent = String(error);
+}
+
+async function loadMenu() {
+  try {
+    const result = await call('GET', '/api/v1/menu');
+    showResponse(result);
+    if (result.status !== 200) return;
+    const menu = result.json;
+    $('menu-meta').textContent = menu.currency + ' · ' + menu.items.length + ' 个商品';
+    const rows = menu.items.map(item => {
+      const badge = item.available
+        ? '<span class="badge ok">可售</span>'
+        : '<span class="badge no">售罄</span>';
+      return '<tr><td>' + item.name + ' <span style="color:var(--muted);font-size:11px">' + item.id + '</span></td>' +
+        '<td>' + item.priceMinor + '</td><td>' + item.availableStock + '</td><td>' + badge + '</td></tr>';
+    });
+    $('menu-body').innerHTML = rows.join('');
+    const offers = menu.comboOffers.filter(o => o.active);
+    $('offer-line').textContent = offers.length
+      ? '1+1 优惠：' + offers.map(o => o.name + '（' + o.firstItemId + ' + ' + o.secondItemId + ' = ' + o.bundlePriceMinor + '）').join('；')
+      : '当前无有效 1+1 优惠';
+  } catch (error) {
+    showError(error);
+  }
+}
+
+function renderOrder(order) {
+  state.order = order;
+  $('order-box').hidden = false;
+  $('order-status').textContent = order.status;
+  $('order-number').textContent = order.orderNumber;
+  $('order-total').textContent = order.totalMinor + '（小计 ' + order.subtotalMinor +
+    ' − 优惠 ' + order.discountMinor + '）';
+  $('order-id').textContent = order.id;
+  $('btn-approve').disabled = order.status !== 'PENDING_PAYMENT';
+  $('btn-decline').disabled = order.status !== 'PENDING_PAYMENT';
+  $('btn-receipt').disabled = order.status !== 'PAID';
+}
+
+async function createOrder() {
+  try {
+    const result = await call('POST', '/api/v1/orders', {
+      customerName: 'Alex',
+      items: [
+        { itemId: 'cappuccino', quantity: 2 },
+        { itemId: 'croissant', quantity: 1 }
+      ]
+    }, { 'Idempotency-Key': newKey('demo-create') });
+    showResponse(result);
+    const order = result.json && (result.json.order || result.json);
+    if (result.status === 201 && order && order.id) renderOrder(order);
+    await loadMenu();
+  } catch (error) {
+    showError(error);
+  }
+}
+
+async function pay(outcome) {
+  if (!state.order) return;
+  try {
+    const result = await call('POST',
+      '/api/v1/orders/' + state.order.id + '/payments/mock',
+      { outcome }, { 'Idempotency-Key': newKey('demo-pay-' + outcome.toLowerCase()) });
+    showResponse(result);
+    if (result.json && result.json.order) renderOrder(result.json.order);
+    await loadMenu();
+  } catch (error) {
+    showError(error);
+  }
+}
+
+async function receipt() {
+  if (!state.order) return;
+  try {
+    showResponse(await call('GET', '/api/v1/orders/' + state.order.id + '/receipt'));
+  } catch (error) {
+    showError(error);
+  }
+}
+
+async function ownerQueue() {
+  try {
+    const credentials = btoa('owner:coffee123');
+    showResponse(await call('GET', '/api/v1/owner/orders', undefined,
+      { Authorization: 'Basic ' + credentials }));
+  } catch (error) {
+    showError(error);
+  }
+}
+
+$('btn-refresh-menu').addEventListener('click', loadMenu);
+$('btn-create').addEventListener('click', createOrder);
+$('btn-approve').addEventListener('click', () => pay('APPROVE'));
+$('btn-decline').addEventListener('click', () => pay('DECLINE'));
+$('btn-receipt').addEventListener('click', receipt);
+$('btn-owner').addEventListener('click', ownerQueue);
+loadMenu();
+</script>
+</body>
+</html>
